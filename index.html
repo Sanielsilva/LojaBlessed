@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blessed Clothing | Luxury Black & Gold</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --gold: #D4AF37;
+            --dark: #0A0A0A;
+            --gold-light: #F1D592;
+        }
+        body { font-family: 'Inter', sans-serif; background-color: var(--dark); color: #ffffff; }
+        h1, h2 { font-family: 'Cinzel', serif; }
+        
+        .gold-border { border: 1px solid var(--gold); }
+        .gold-text { color: var(--gold); }
+        .gold-bg { background-color: var(--gold); color: black; }
+        .gold-bg:hover { background-color: var(--gold-light); }
+        
+        .product-img { height: 300px; object-fit: cover; width: 100%; border-bottom: 2px solid var(--gold); }
+        .product-card { background: #151515; border: 1px solid #222; transition: all 0.3s; }
+        .product-card:hover { border-color: var(--gold); transform: translateY(-5px); }
+        
+        .modal { display: none; position: fixed; z-index: 100; inset: 0; background: rgba(0,0,0,0.9); align-items: center; justify-content: center; }
+        
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: var(--gold); }
+    </style>
+</head>
+<body>
+
+    <header class="border-b border-yellow-900/50 sticky top-0 bg-black/90 backdrop-blur-md z-50">
+        <div class="container mx-auto px-4 py-5 flex justify-between items-center">
+            <h1 class="text-xl md:text-2xl font-bold tracking-[0.3em] gold-text">BLESSED CLOTHING</h1>
+            <div class="flex items-center gap-6">
+                <button onclick="toggleCarrinho()" class="relative">
+                    <span class="text-2xl">👜</span>
+                    <span id="cart-count" class="absolute -top-1 -right-2 gold-bg text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">0</span>
+                </button>
+                <button onclick="ativarAdmin()" class="text-[10px] font-bold text-gray-500 hover:gold-text uppercase tracking-widest">Painel ADM</button>
+            </div>
+        </div>
+    </header>
+
+    <section id="admin-section" class="hidden bg-[#111] border-b border-yellow-900/30 p-6">
+        <div class="container mx-auto max-w-2xl">
+            <h2 class="text-center font-bold mb-6 uppercase tracking-widest text-sm gold-text">Gestão de Peças</h2>
+            <div class="grid gap-4">
+                <input type="text" id="p-nome" placeholder="Nome da Peça" class="w-full p-3 bg-black border border-yellow-900/50 text-white focus:outline-none focus:border-yellow-500">
+                <input type="number" id="p-preco" placeholder="Preço (R$)" class="w-full p-3 bg-black border border-yellow-900/50 text-white focus:outline-none focus:border-yellow-500">
+                <div class="flex items-center gap-4 border border-yellow-900/50 p-2 bg-black">
+                    <span class="text-xs text-gray-400 px-2">Galeria:</span>
+                    <input type="file" id="p-foto" accept="image/*" class="text-xs text-gray-400">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <button onclick="salvarNovoProduto()" class="gold-bg py-4 font-bold transition uppercase text-[10px] tracking-widest">Adicionar Item</button>
+                    <button onclick="forcarSalvar()" class="border border-gold gold-text py-4 font-bold hover:bg-yellow-950 transition uppercase text-[10px] tracking-widest">💾 Salvar Tudo</button>
+                </div>
+            </div>
+            <button onclick="sairAdmin()" class="w-full mt-4 text-[10px] text-gray-500 uppercase tracking-widest hover:text-white">Fechar Painel</button>
+        </div>
+    </section>
+
+    <main class="container mx-auto px-4 py-12">
+        <div id="vitrine" class="grid grid-cols-2 md:grid-cols-4 gap-8"></div>
+    </main>
+
+    <div id="modal-carrinho" class="modal">
+        <div class="bg-[#111] border border-yellow-900/50 p-8 w-full max-w-md mx-4 text-white">
+            <h2 class="text-lg font-bold mb-6 uppercase tracking-widest text-center gold-text border-b border-yellow-900/30 pb-4">Seu Pedido Luxury</h2>
+            <div id="itens-checkout" class="space-y-4 mb-8 max-h-60 overflow-y-auto"></div>
+            
+            <div class="flex justify-between font-bold text-xl mb-4 border-t border-yellow-900/30 pt-4">
+                <span>Total</span>
+                <span id="total-val" class="gold-text">R$ 0,00</span>
+            </div>
+
+            <button onclick="esvaziarCarrinho()" class="w-full text-red-500 text-[10px] uppercase tracking-widest mb-6 hover:text-red-400 transition">🗑️ Esvaziar Carrinho</button>
+
+            <button onclick="enviarWhatsApp()" class="w-full gold-bg py-4 font-bold transition uppercase text-sm mb-4">Confirmar no WhatsApp</button>
+            <button onclick="toggleCarrinho()" class="w-full text-gray-500 text-xs uppercase tracking-widest">Voltar</button>
+        </div>
+    </div>
+
+    <script>
+        let db = JSON.parse(localStorage.getItem('blessed_products')) || [];
+        let carrinho = [];
+        let modoEdicao = false;
+
+        function render() {
+            const container = document.getElementById('vitrine');
+            container.innerHTML = '';
+            if (db.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-center py-20 text-gray-600 uppercase text-xs tracking-widest">Coleção Blessed em breve...</div>`;
+                return;
+            }
+            db.forEach((item, index) => {
+                container.innerHTML += `
+                    <div class="product-card group relative overflow-hidden">
+                        ${modoEdicao ? `<button onclick="excluir(${index})" class="absolute top-2 right-2 z-10 bg-red-600 text-white w-8 h-8 rounded-full shadow-lg">✕</button>` : ''}
+                        <img src="${item.foto}" class="product-img">
+                        <div class="p-4 text-center">
+                            <h3 class="text-xs uppercase tracking-widest mb-1 text-gray-300">${item.nome}</h3>
+                            <p class="font-bold text-sm mb-4 gold-text">R$ ${parseFloat(item.preco).toFixed(2)}</p>
+                            <button onclick="comprar(${index})" class="w-full border border-yellow-700 py-2 text-[10px] font-bold uppercase gold-text hover:bg-yellow-700 hover:text-black transition">Adicionar ao Carrinho</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function salvarNovoProduto() {
+            const nome = document.getElementById('p-nome').value;
+            const preco = document.getElementById('p-preco').value;
+            const foto = document.getElementById('p-foto').files[0];
+
+            if (!nome || !preco || !foto) return alert("Erro: Preencha nome, preço e escolha uma foto.");
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                db.push({ nome, preco, foto: e.target.result });
+                forcarSalvar(false);
+                limparCampos();
+                render();
+                alert("Peça adicionada à vitrine!");
+            };
+            reader.readAsDataURL(foto);
+        }
+
+        function forcarSalvar(comAviso = true) {
+            localStorage.setItem('blessed_products', JSON.stringify(db));
+            if(comAviso) alert("Catálogo Blessed sincronizado com sucesso!");
+        }
+
+        function ativarAdmin() {
+            const pass = prompt("Acesso Blessed - Digite a senha:");
+            if (pass === "San1") {
+                modoEdicao = true;
+                document.getElementById('admin-section').classList.remove('hidden');
+                render();
+            } else {
+                alert("Acesso negado.");
+            }
+        }
+
+        function sairAdmin() {
+            modoEdicao = false;
+            document.getElementById('admin-section').classList.add('hidden');
+            render();
+        }
+
+        function excluir(index) {
+            if (confirm("Remover esta peça da vitrine?")) {
+                db.splice(index, 1);
+                forcarSalvar(false);
+                render();
+            }
+        }
+
+        function comprar(index) {
+            carrinho.push(db[index]);
+            document.getElementById('cart-count').innerText = carrinho.length;
+        }
+
+        function toggleCarrinho() {
+            const modal = document.getElementById('modal-carrinho');
+            const visualizando = (modal.style.display === 'flex');
+            
+            if (!visualizando) {
+                modal.style.display = 'flex';
+                renderCarrinho();
+            } else {
+                modal.style.display = 'none';
+            }
+        }
+
+        function renderCarrinho() {
+            let html = '';
+            let total = 0;
+            carrinho.forEach(item => {
+                html += `<div class="flex justify-between text-xs uppercase border-b border-yellow-900/20 py-2"><span>${item.nome}</span><span class="gold-text font-bold">R$ ${item.preco}</span></div>`;
+                total += parseFloat(item.preco);
+            });
+            document.getElementById('itens-checkout').innerHTML = html || '<p class="text-center text-gray-600 text-[10px] py-4">Sua sacola está vazia</p>';
+            document.getElementById('total-val').innerText = `R$ ${total.toFixed(2)}`;
+            document.getElementById('cart-count').innerText = carrinho.length;
+        }
+
+        function esvaziarCarrinho() {
+            if (carrinho.length === 0) return;
+            if (confirm("Deseja remover todos os itens do carrinho?")) {
+                carrinho = [];
+                renderCarrinho();
+                alert("Carrinho esvaziado.");
+            }
+        }
+
+        function enviarWhatsApp() {
+            if (carrinho.length === 0) return alert("Adicione itens antes de finalizar!");
+            let total = 0;
+            let texto = "*PEDIDO BLESSED CLOTHING*\n\n";
+            carrinho.forEach(i => {
+                texto += `• ${i.nome.toUpperCase()} - R$ ${i.preco}\n`;
+                total += parseFloat(i.preco);
+            });
+            texto += `\n*TOTAL: R$ ${total.toFixed(2)}*`;
+            window.open(`https://wa.me/558393272198?text=${encodeURIComponent(texto)}`, '_blank');
+        }
+
+        function limparCampos() {
+            document.getElementById('p-nome').value = '';
+            document.getElementById('p-preco').value = '';
+            document.getElementById('p-foto').value = '';
+        }
+
+        render();
+    </script>
+</body>
+</html>
